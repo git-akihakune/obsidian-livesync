@@ -2,6 +2,14 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { VALID_COMMANDS } from "./commands/types";
 import { main as runCliMain, parseArgs as parseCliArgs } from "./main";
 
+// The hidden-file module imports the Obsidian library, which unit tests cannot load.
+vi.mock("@/features/HiddenFileSync/CmdHiddenFileSync", () => ({
+    HiddenFileSync: class {
+        onload() {}
+        onunload() {}
+    },
+}));
+
 function createStandardIoMock() {
     return {
         readStdin: vi.fn(async () => ""),

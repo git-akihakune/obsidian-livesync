@@ -27,6 +27,8 @@ import {
 import type { CLICommand, CLICommandContext, CLIOptions } from "./commands/types";
 import { getVaultSyncMode, scansVaultOnStartup } from "./commands/vaultSyncModes";
 import { getForceRequirementError } from "./commands/utils";
+import { HiddenFileSync } from "@/features/HiddenFileSync/CmdHiddenFileSync";
+import { hiddenFileSyncApp } from "./headless/hiddenFileSyncApp";
 import { getPathFromUXFileInfo } from "@vrtmrz/livesync-commonlib/compat/common/typeUtils";
 import { stripAllPrefixes } from "@vrtmrz/livesync-commonlib/compat/string_and_binary/path";
 import { IgnoreRules } from "./serviceModules/IgnoreRules";
@@ -517,6 +519,7 @@ export async function main(
         options.ignoreOfflineDeletionLimit,
         reconstruction.isIncomplete
     );
+    Object.assign(context, { app: hiddenFileSyncApp(vaultPath) });
     const serviceHubInstance = new NodeServiceHub<NodeServiceContext>(databasePath, context);
     serviceHubInstance.API.addLog.setHandler((message: unknown, level: LOG_LEVEL) => {
         let levelStr = "";
@@ -617,7 +620,7 @@ export async function main(
             );
         },
         (core) => [],
-        () => [], // No add-ons
+        (core) => [new HiddenFileSync(core as any)],
         (core, coreFeatureViews) => {
             replicationScheduling = coreFeatureViews.replicationScheduling;
             if (vaultSyncMode && vaultSyncMode.scanOnStartup !== false) {
@@ -629,7 +632,8 @@ export async function main(
             });
             // Logical targets are already Vault-relative. Validate without filesystem
             // resolution, then use the same exclusions as startup scans and live events.
-            core.services.vault.isTargetFile.addHandler(async (target) => {
+            core.services.vault.isTargetFile.addHandler(async (target, event?: { internalFileEvent?: boolean }) => {
+                if (event?.internalFileEvent) return true; // Hidden File Sync applies its own patterns.
                 const targetPath = stripAllPrefixes(getPathFromUXFileInfo(target));
                 let relativePath: FilePath;
                 try {
@@ -757,6 +761,7 @@ export async function main(
             syncOnEditorSave: settingsBeforeSuspend.syncOnEditorSave,
             syncOnFileOpen: settingsBeforeSuspend.syncOnFileOpen,
             syncAfterMerge: settingsBeforeSuspend.syncAfterMerge,
+            syncInternalFiles: settingsBeforeSuspend.syncInternalFiles,
         };
         const originalP2PSettings = {
             P2P_Enabled: settingsBeforeSuspend.P2P_Enabled,

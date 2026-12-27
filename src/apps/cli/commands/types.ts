@@ -138,6 +138,7 @@ export interface CLICommandContext {
         | "syncOnEditorSave"
         | "syncOnFileOpen"
         | "syncAfterMerge"
+        | "syncInternalFiles"
     >;
 }
 

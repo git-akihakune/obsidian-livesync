@@ -109,6 +109,7 @@ COPY --from=runtime-deps /deps/node_modules ./node_modules
 
 # Copy the built CLI bundle from the selected stage
 COPY --from=cli-bundle /build/src/apps/cli/dist ./dist
+COPY src/apps/cli/headless/obsidian.js ./node_modules/obsidian/index.js
 
 # Install the entrypoint wrapper with a deterministic mode, regardless of
 # source checkout permissions.

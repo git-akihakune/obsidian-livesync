@@ -35,6 +35,14 @@ vi.mock("@vrtmrz/livesync-commonlib/node", async (importOriginal) => {
 vi.mock("chokidar", { spy: true });
 vi.mock("@vrtmrz/livesync-commonlib/compat/serviceFeatures/offlineScanner", { spy: true });
 
+// The hidden-file module imports the Obsidian library, which unit tests cannot load.
+vi.mock("@/features/HiddenFileSync/CmdHiddenFileSync", () => ({
+    HiddenFileSync: class {
+        onload() {}
+        onunload() {}
+    },
+}));
+
 type StorageEventDeliveryObserver = {
     watchVaultCreate(file: NodeFile | NodeFolder): void;
 };
