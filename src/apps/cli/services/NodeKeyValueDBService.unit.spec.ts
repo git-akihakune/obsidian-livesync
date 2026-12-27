@@ -120,6 +120,18 @@ describe("NodeKeyValueDBService persistence", () => {
         expect(await second.service.kvDB.get("key-99")).toBe(99);
     });
 
+    it("reads a stored Map back as a Map", async () => {
+        const filePath = path.join(directory, "state.json");
+        const first = compose(filePath);
+        await first.handlers.load();
+        const processed = new Map([[".claude/settings.json", { mtime: 1, key: "a" }]]);
+        await first.service.kvDB.set("hidden-file-processed", processed);
+        await first.handlers.appUnload();
+        const second = compose(filePath);
+        await second.handlers.load();
+        expect(await second.service.kvDB.get("hidden-file-processed")).toEqual(processed);
+    });
+
     it("releases its store when the app unloads, and reopens it if used again", async () => {
         const filePath = path.join(directory, "state.json");
         const sqlitePath = path.join(directory, "state.sqlite");

@@ -25,7 +25,7 @@ const NODE_KV_VALUES_KEY = "values";
 
 type SerializableContainer =
     | {
-          [NODE_KV_TYPED_KEY]: "Set";
+          [NODE_KV_TYPED_KEY]: "Set" | "Map";
           [NODE_KV_VALUES_KEY]: unknown[];
       }
     | {
@@ -42,6 +42,9 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 }
 
 function serializeForNodeKV(value: unknown): unknown {
+    if (value instanceof Map) {
+        return { [NODE_KV_TYPED_KEY]: "Map", [NODE_KV_VALUES_KEY]: serializeForNodeKV([...value]) as unknown[] } satisfies SerializableContainer;
+    }
     if (value instanceof Set) {
         return {
             [NODE_KV_TYPED_KEY]: "Set",
@@ -79,6 +82,9 @@ function deserializeFromNodeKV(value: unknown): unknown {
 
     const taggedType = value[NODE_KV_TYPED_KEY];
     const taggedValues = value[NODE_KV_VALUES_KEY];
+    if (taggedType === "Map" && Array.isArray(taggedValues)) {
+        return new Map(taggedValues.map((entry) => deserializeFromNodeKV(entry) as [unknown, unknown]));
+    }
     if (taggedType === "Set" && Array.isArray(taggedValues)) {
         return new Set(taggedValues.map((entry) => deserializeFromNodeKV(entry)));
     }
