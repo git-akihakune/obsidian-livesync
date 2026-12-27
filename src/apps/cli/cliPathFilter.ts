@@ -65,6 +65,25 @@ function isDatabaseStoragePath(relativePath: FilePath, databaseRoot: VaultRelati
     return isDbLikeDirectoryName(entry);
 }
 
+/**
+ * Whether Hidden File Sync may touch a path. Hidden names are what it is for, so only that rule of
+ * isIgnoredFilePath is lifted: the path stays inside the Vault and out of the client's settings and database.
+ */
+export function isHiddenSyncPath(candidate: string, options: CLIPathFilterOptions = {}): boolean {
+    let relativePath: FilePath;
+    try {
+        relativePath = parseFilePath(candidate);
+    } catch {
+        return false;
+    }
+    const segments = relativePath.split("/");
+    return (
+        !segments.some((segment) => segment.toLowerCase() === ".livesync") &&
+        !isDatabaseStoragePath(relativePath, options.databaseRoot) &&
+        (options.includeDbLikeDirs || !segments.some(isDbLikeDirectoryName))
+    );
+}
+
 /** Shared exclusions for logical targets and watcher paths already rebased to the Vault. */
 export function isIgnoredFilePath(
     relativePath: FilePath,

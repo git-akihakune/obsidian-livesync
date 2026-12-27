@@ -27,12 +27,12 @@ import {
 import type { CLICommand, CLICommandContext, CLIOptions } from "./commands/types";
 import { getVaultSyncMode, scansVaultOnStartup } from "./commands/vaultSyncModes";
 import { getForceRequirementError } from "./commands/utils";
-import { HiddenFileSync } from "@/features/HiddenFileSync/CmdHiddenFileSync";
+import { HeadlessHiddenFileSync } from "./headless/HeadlessHiddenFileSync";
 import { hiddenFileSyncApp } from "./headless/hiddenFileSyncApp";
 import { getPathFromUXFileInfo } from "@vrtmrz/livesync-commonlib/compat/common/typeUtils";
 import { stripAllPrefixes } from "@vrtmrz/livesync-commonlib/compat/string_and_binary/path";
 import { IgnoreRules } from "./serviceModules/IgnoreRules";
-import { isIgnoredFilePath, toVaultRelativePath, type CLIPathFilterOptions } from "./cliPathFilter";
+import { isHiddenSyncPath, isIgnoredFilePath, toVaultRelativePath, type CLIPathFilterOptions } from "./cliPathFilter";
 import { parseFilePath, type FilePath } from "@vrtmrz/livesync-commonlib/storage";
 import { useP2PReplicatorFeature, type UseP2PReplicatorResult } from "@vrtmrz/livesync-commonlib/p2p";
 import { useOfflineScanner } from "@vrtmrz/livesync-commonlib/compat/serviceFeatures/offlineScanner";
@@ -620,7 +620,7 @@ export async function main(
             );
         },
         (core) => [],
-        (core) => [new HiddenFileSync(core as any)],
+        (core) => [new HeadlessHiddenFileSync(core as any, pathFilterOptions)],
         (core, coreFeatureViews) => {
             replicationScheduling = coreFeatureViews.replicationScheduling;
             if (vaultSyncMode && vaultSyncMode.scanOnStartup !== false) {
@@ -633,8 +633,9 @@ export async function main(
             // Logical targets are already Vault-relative. Validate without filesystem
             // resolution, then use the same exclusions as startup scans and live events.
             core.services.vault.isTargetFile.addHandler(async (target, event?: { internalFileEvent?: boolean }) => {
-                if (event?.internalFileEvent) return true; // Hidden File Sync applies its own patterns.
                 const targetPath = stripAllPrefixes(getPathFromUXFileInfo(target));
+                // Hidden File Sync brings hidden names, so only that rule is lifted for its events.
+                if (event?.internalFileEvent) return isHiddenSyncPath(targetPath, pathFilterOptions);
                 let relativePath: FilePath;
                 try {
                     relativePath = parseFilePath(targetPath);

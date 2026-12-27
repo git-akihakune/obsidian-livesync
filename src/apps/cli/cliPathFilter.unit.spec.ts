@@ -1,8 +1,10 @@
 import { describe, expect, expectTypeOf, it, vi } from "vitest";
 import { path } from "@vrtmrz/livesync-commonlib/node";
+import { SuffixDatabaseName } from "@vrtmrz/livesync-commonlib/compat/common/types";
 import { parseFilePath, type FilePath } from "@vrtmrz/livesync-commonlib/storage";
 import {
     isHiddenPath,
+    isHiddenSyncPath,
     isIgnoredFilePath,
     isIgnoredVaultPath,
     toVaultRelativePath,
@@ -134,5 +136,32 @@ describe("isIgnoredVaultPath", () => {
     it("preserves the existing hidden-path predicate for its current callers", () => {
         expect(isHiddenPath("notes/.draft.md")).toBe(true);
         expect(isHiddenPath("notes/draft.md")).toBe(false);
+    });
+});
+
+describe("isHiddenSyncPath", () => {
+    const sharedRoot = { databaseRoot: "" as VaultRelativePath };
+
+    it("admits the hidden files and folders which Hidden File Sync is for", () => {
+        for (const admitted of [".claude", ".claude/settings.json", ".obsidian/app.json", "notes/.draft.md"]) {
+            expect(isHiddenSyncPath(admitted, sharedRoot), admitted).toBe(true);
+        }
+    });
+
+    it("keeps the client's own settings and database out of reach of other devices", () => {
+        for (const refused of [
+            ".livesync",
+            ".livesync/settings.json",
+            "sub/.LiveSync/settings.json",
+            `.state${SuffixDatabaseName}/CURRENT`,
+        ]) {
+            expect(isHiddenSyncPath(refused, sharedRoot), refused).toBe(false);
+        }
+    });
+
+    it("refuses anything which is not a path inside the Vault", () => {
+        for (const refused of ["../outside", ".claude/../../outside", "/etc/passwd", ".claude\\..\\outside"]) {
+            expect(isHiddenSyncPath(refused), refused).toBe(false);
+        }
     });
 });
